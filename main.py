@@ -1,34 +1,68 @@
-#!/usr/bin/env python3
-"""Write one funny 2030 prediction to /output/entry.txt."""
+"""A single-sentence glimpse of apartment life a few years from now.
 
-# Re-entry revision: the toothbrush incumbent sank in round two, so the
-# internal jury picked a fresh building-chat scene over appliance jokes.
-# A near-unanimous vote, one exact timestamp, and the dissenter arriving
-# on the very thing being banned gives one visual, wholesome twist.
-LINE = "8:26 p.m., 2030: our building chat votes 22-1 to ban hallway scooters; the lone no arrives by scooter and does a victory lap."
+The whole entry is one prediction, kept deliberately small: a building
+group chat, a lopsided vote about hallway scooters, and the one resident
+who answers the result in the least cooperative way possible. This module
+only has to guard that sentence, drop it where the harness expects it,
+and echo it back with its length so a human can sanity-check the run.
+"""
+
+from pathlib import Path
+
+# The prediction itself. Wording is final; everything around it exists
+# purely to deliver these characters intact.
+PREDICTION = (
+    "8:26 p.m., 2030: our building chat votes 22-1 to ban hallway "
+    "scooters; the lone no arrives by scooter and does a victory lap."
+)
+
+# Bounty ceiling for the entry, and the floor that keeps it non-empty.
+MAX_LENGTH = 160
+MIN_LENGTH = 1
+
+# Where the scoring harness looks for the finished entry.
+DESTINATION = Path("/output/entry.txt")
 
 
-def validate(line: str) -> str:
-    """Gate: exactly one line, 1-160 characters, no padding."""
-    cleaned = line.strip()
-    assert cleaned == line, "line must not have surrounding whitespace"
-    assert 1 <= len(cleaned) <= 160, f"length {len(cleaned)} outside 1-160"
-    assert "\n" not in cleaned and "\r" not in cleaned, "must be a single line"
-    return cleaned
+def sanity_check(text: str) -> str:
+    """Return ``text`` unchanged, or raise if it breaks the house rules.
+
+    Rules worth enforcing before anything is written to disk:
+    the entry must be exactly one physical line, it must contain
+    something, and it must fit under the character ceiling.
+    """
+    # Padding would silently eat into the budget and could make the
+    # stored entry differ from the sentence that was actually judged.
+    if text != text.strip():
+        raise ValueError("prediction must not carry padding whitespace")
+    if "\n" in text or "\r" in text:
+        raise ValueError("prediction must stay on a single line")
+    if len(text) < MIN_LENGTH:
+        raise ValueError("prediction is empty")
+    if len(text) > MAX_LENGTH:
+        raise ValueError(
+            f"prediction runs {len(text)} chars, ceiling is {MAX_LENGTH}"
+        )
+    return text
 
 
-def main() -> None:
-    line = validate(LINE)
-    import os
-    os.makedirs("/output", exist_ok=True)
-    # The joke: democracy at building scale. Twenty-two neighbours ban
-    # hallway scooters at 8:26 p.m., and the single dissenting vote rolls
-    # in on a scooter and celebrates with a victory lap -- plausible group
-    # chat behaviour, one contradiction, no victim.
-    with open("/output/entry.txt", "w", encoding="utf-8") as fh:
-        fh.write(line + "\n")
-    print(f"{line}  [{len(line)} chars]")
+def emit(text: str, target: Path = DESTINATION) -> None:
+    """Write the prediction plus a trailing newline to ``target``.
+
+    Parent folders are created on demand because a fresh checkout or a
+    bare container may not have the output directory yet.
+    """
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text + "\n", encoding="utf-8")
+
+
+def run() -> None:
+    """Validate, persist, and report the entry in that order."""
+    checked = sanity_check(PREDICTION)
+    emit(checked)
+    print(checked)
+    print(f"({len(checked)} characters)")
 
 
 if __name__ == "__main__":
-    main()
+    run()
